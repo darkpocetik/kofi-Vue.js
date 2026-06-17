@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue 3 Plan Picker с Vuetify, Router, Vuex, i18n и Slots</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif !important;
+        }
+        .v-application {
+            font-family: inherit !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app">
+        <v-app style="background-color: #dbe5e7;">
+            <v-main>
+                <v-container class="py-10" style="max-width: 500px;">
+                    
+                    <div class="d-flex justify-space-between align-center mb-8">
+                        <div class="d-flex ga-2">
+                            <v-btn to="/" variant="tonal" color="primary" prepend-icon="mdi-home">
+                                {{ $t('nav.home') }}
+                            </v-btn>
+                            <v-btn to="/about" variant="tonal" color="primary" prepend-icon="mdi-information">
+                                {{ $t('nav.about') }}
+                            </v-btn>
+                        </div>
+                        <div style="max-width: 110px;">
+                            <v-select
+                                v-model="$i18n.locale"
+                                :items="['ru', 'en']"
+                                density="compact"
+                                variant="outlined"
+                                hide-details
+                            ></v-select>
+                        </div>
+                    </div>
+
+                    <div class="text-center mb-8">
+                        <h1 class="text-h3 font-weight-bold text-grey-darken-3 mb-2">{{ $t('header.title') }}</h1>
+                        <p class="text-subtitle-1 text-grey-darken-1 lh-base">
+                            {{ $t('header.subtitle') }}
+                        </p>
+                    </div>
+
+                    <router-view v-slot="{ Component }">
+                        <v-fade-transition mode="out-in">
+                            <component :is="Component" />
+                        </v-fade-transition>
+                    </router-view>
+
+                </v-container>
+            </v-main>
+        </v-app>
+    </div>
+
+    <script type="text/x-template" id="coffee-button-template">
+        <v-btn 
+            :disabled="disabled" 
+            color="primary" 
+            block 
+            size="large"
+            @click="$emit('click')"
+        >
+            <slot></slot>
+        </v-btn>
+    </script>
+
+    <script type="text/x-template" id="plan-template">
+        <v-card 
+            :variant="selected ? 'outlined' : 'flat'"
+            :color="selected ? 'primary' : 'surface'"
+            :style="selected ? 'border-width: 3px;' : ''"
+            class="pa-6 cursor-pointer custom-plan-card"
+            elevation="1"
+            @click="select"
+        >
+            <v-card-title class="pa-0 text-body-1 font-weight-bold" :class="selected ? 'text-primary' : 'text-grey-darken-3'">
+                <slot></slot>
+            </v-card-title>
+        </v-card>
+    </script>
+
+    <script type="text/x-template" id="plan-picker-template">
+        <div>
+            <div v-if="isLoading" class="text-center py-10">
+                <v-progress-circular indeterminate color="primary" size="64"></v-progress-circular>
+                <div class="mt-4 text-grey-darken-1 text-body-1">{{ $t('status.sync') }}</div>
+            </div>
+
+            <div v-else>
+                <v-row dense direction="column" class="ga-4 mb-6">
+                    <v-col v-for="plan in plans" :key="plan" cols="12">
+                        <plan
+                            :selected="plan === currentSelectedPlan"
+                            @select="selectPlan(plan)"
+                        >
+                            <div class="d-flex align-center justify-space-between w-100">
+                                <span>{{ $t('plans.' + plan) }}</span>
+                                <v-icon :icon="plan === 'The Addict' ? 'mdi-fire' : 'mdi-coffee-outline'" :color="plan === currentSelectedPlan ? 'primary' : 'grey'"></v-icon>
+                            </div>
+                        </plan>
+                    </v-col>
+                </v-row>
+                
+                <coffee-button 
+                    :disabled="!currentSelectedPlan" 
+                    @click="goToDetails"
+                >
+                    <v-icon icon="mdi-check" class="mr-2"></v-icon>
+                    {{ $t('buttons.continue') }}
+                </coffee-button>
+            </div>
+        </div>
+    </script>
+
+    <script type="text/x-template" id="about-template">
+        <v-card class="pa-6 text-center" elevation="1">
+            <v-icon icon="mdi-information-outline" size="48" color="primary" class="mb-3"></v-icon>
+            <v-card-title class="text-h5 font-weight-bold mb-2">{{ $t('about.title') }}</v-card-title>
+            <v-card-text class="text-body-1 text-grey-darken-1 lh-relaxed mb-4">
+                {{ $t('about.text', { count: totalPlansAvailable }) }}
+            </v-card-text>
+            
+            <v-alert v-if="currentSelectedPlan" type="info" variant="tonal" density="compact">
+                {{ $t('about.selectedAlert') }} <strong>{{ $t('plans.' + currentSelectedPlan) }}</strong>
+            </v-alert>
+        </v-card>
+    </script>
+
+    <script type="text/x-template" id="plan-detail-template">
+        <v-card class="pa-6 text-center" elevation="2">
+            <v-icon icon="mdi-coffee" size="64" color="primary" class="mb-4"></v-icon>
+            <v-card-title class="text-h5 font-weight-bold mb-2">{{ $t('details.title') }}</v-card-title>
+            <v-card-text class="text-h6 text-primary font-weight-bold mb-6">
+                {{ selectedPlanInStore }}
+            </v-card-text>
+            <v-card-actions>
+                <v-btn variant="text" color="grey-darken-1" block @click="goBack">
+                    <v-icon icon="mdi-arrow-left" class="mr-2"></v-icon> {{ $t('buttons.back') }}
+                </v-btn>
+            </v-card-actions>
+        </v-card>
+    </script>
+
+    <script src="https://unpkg.com"></script>
+    <script src="https://unpkg.com"></script>
+    <script src="https://unpkg.com"></script>
+    <script src="https://unpkg.com"></script>
+    <script src="https://jsdelivr.net"></script>
+    <script src="app.js"></script>
+</body>
+</html>
